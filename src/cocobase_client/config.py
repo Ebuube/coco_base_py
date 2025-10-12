@@ -1,2 +1,2 @@
-BASEURL = "https://futurebase.vercel.app"
+BASEURL = "https://cocobase.pxxl.click"
 # BASEURL = "http://localhost:8000"

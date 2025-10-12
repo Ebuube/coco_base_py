@@ -1,4 +1,4 @@
-from requests import Response, get, post,patch,put,delete
+from requests import Response, get, post, patch, put, delete
 from cocobase_client.config import BASEURL
 from cocobase_client.exceptions import CocobaseError
 from cocobase_client.query import QueryBuilder
@@ -28,6 +28,7 @@ class CocoBaseClient:
         method: HttpMethod = HttpMethod.get,
         data: dict | None = None,
         custom_headers: dict | None = None,
+        files=None,
     ) -> Response:
         """
         Internal method to send HTTP requests to the CocoBase API.
@@ -49,13 +50,17 @@ class CocoBaseClient:
             )
         url = BASEURL + url
         if method == HttpMethod.get:
-            return get(url, headers=headers)
+            return get(url, headers=headers, files=files)
         elif method == HttpMethod.delete:
-            return delete(url, headers=headers, json=data)  # Simulate delete if needed
+            return delete(
+                url, headers=headers, json=data, files=files
+            )  # Simulate delete if needed
         elif method == HttpMethod.patch:
-            return patch(url, headers=headers, json=data)  # Simulate patch if needed
+            return patch(
+                url, headers=headers, json=data, files=files
+            )  # Simulate patch if needed
         else:
-            return post(url, headers=headers, json=data)
+            return post(url, headers=headers, json=data, files=files)
 
     # ------------------- COLLECTION METHODS -------------------
     def create_collection(
