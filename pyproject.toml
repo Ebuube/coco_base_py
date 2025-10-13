@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cocobase"
-version = "0.3.0"
+version = "0.3.2"
 description = "The python client for the Cocobase BAAS"
 authors = [
     { name="Patrick Chidera", email="lordyacey@gmail.com" }

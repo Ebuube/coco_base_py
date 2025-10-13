@@ -1,4 +1,4 @@
-from requests import Response, get, post, patch, put, delete
+from requests import Response, get, post, patch, delete
 from cocobase_client.config import BASEURL
 from cocobase_client.exceptions import CocobaseError
 from cocobase_client.query import QueryBuilder
@@ -32,7 +32,7 @@ class CocoBaseClient:
     ) -> Response:
         """
         Internal method to send HTTP requests to the CocoBase API.
-        Handles GET and POST methods, and allows custom headers.
+        Handles GET, POST, PATCH, and DELETE methods, and allows custom headers.
         """
         headers = {"x-api-key": self.api_key}
         if not url.startswith("/"):
@@ -52,20 +52,16 @@ class CocoBaseClient:
         if method == HttpMethod.get:
             return get(url, headers=headers, files=files)
         elif method == HttpMethod.delete:
-            return delete(
-                url, headers=headers, json=data, files=files
-            )  # Simulate delete if needed
+            return delete(url, headers=headers, json=data, files=files)
         elif method == HttpMethod.patch:
-            return patch(
-                url, headers=headers, json=data, files=files
-            )  # Simulate patch if needed
+            return patch(url, headers=headers, json=data, files=files)
         else:
             return post(url, headers=headers, json=data, files=files)
 
     # ------------------- COLLECTION METHODS -------------------
     def create_collection(
         self, collection_name, webhookurl: str | None = None
-    ) -> Collection | None:
+    ) -> Collection:
         """
         Create a new collection with an optional webhook URL.
         """
@@ -81,13 +77,15 @@ class CocoBaseClient:
             raise CocobaseError("Internal Server Error")
         elif req.status_code == 201:
             return Collection(req.json())
+        else:
+            raise CocobaseError(f"Unexpected status code {req.status_code}: {req.text}")
 
     def update_collection(
         self,
         collection_id,
         collection_name: str | None = None,
         webhookurl: str | None = None,
-    ):
+    ) -> dict:
         """
         Update an existing collection's name and/or webhook URL.
         """
@@ -103,18 +101,22 @@ class CocoBaseClient:
         if collection_name is not None:
             data["name"] = collection_name
         req = self.__request__(
-            f"/collections/{collection_id}", method=HttpMethod.post, data=data
+            f"/collections/{collection_id}", method=HttpMethod.patch, data=data
         )
         if req.status_code == 400:
             raise CocobaseError("Invalid Request: " + req.text)
+        elif req.status_code == 404:
+            raise CocobaseError("Collection not found")
         elif req.status_code == 422:
             raise CocobaseError("A field is missing: " + req.text)
         elif req.status_code == 500:
             raise CocobaseError("Internal Server Error")
         elif req.status_code == 200:
             return req.json()
+        else:
+            raise CocobaseError(f"Unexpected status code {req.status_code}: {req.text}")
 
-    def delete_collection(self, collection_id):
+    def delete_collection(self, collection_id) -> bool:
         """
         Delete a collection by its ID.
         """
@@ -125,18 +127,19 @@ class CocoBaseClient:
         )
         if req.status_code == 400:
             raise CocobaseError("Invalid Request: " + req.text)
+        elif req.status_code == 404:
+            raise CocobaseError("Collection not found")
         elif req.status_code == 422:
             raise CocobaseError("A field is missing: " + req.text)
         elif req.status_code == 500:
             raise CocobaseError("Internal Server Error")
-        elif req.status_code == 204:
+        elif req.status_code == 204 or req.status_code == 200:
             return True
         else:
-            print("Unexpected status code:", req.status_code)
-            print("Response text:", req.text)
+            raise CocobaseError(f"Unexpected status code {req.status_code}: {req.text}")
 
     # ------------------- DOCUMENT METHODS -------------------
-    def create_document(self, collection_id, data: dict) -> Record | None:
+    def create_document(self, collection_id, data: dict) -> Record:
         """
         Create a new document in a collection.
         """
@@ -151,16 +154,20 @@ class CocoBaseClient:
         )
         if req.status_code == 400:
             raise CocobaseError("Invalid Request: " + req.text)
+        elif req.status_code == 404:
+            raise CocobaseError("Collection not found")
         elif req.status_code == 422:
             raise CocobaseError("A field is missing: " + req.text)
         elif req.status_code == 500:
             raise CocobaseError("Internal Server Error")
         elif req.status_code == 201:
             return Record(req.json())
+        else:
+            raise CocobaseError(f"Unexpected status code {req.status_code}: {req.text}")
 
     def list_documents(
         self, collection_id, query: QueryBuilder | None = None
-    ) -> list[Record] | None:
+    ) -> list[Record]:
         """
         List all documents in a collection, optionally filtered by a query.
         """
@@ -169,21 +176,25 @@ class CocoBaseClient:
         if query is not None and not isinstance(query, QueryBuilder):
             raise CocobaseError("Query must be an instance of QueryBuilder.")
         url = (
-            f"/collections/{collection_id}/documents?{query.build()}"
+            f"/collections/{collection_id}/documents{query.build()}"
             if query is not None
             else f"/collections/{collection_id}/documents"
         )
         req = self.__request__(url)
         if req.status_code == 400:
             raise CocobaseError("Invalid Request: " + req.text)
+        elif req.status_code == 404:
+            raise CocobaseError("Collection not found")
         elif req.status_code == 422:
             raise CocobaseError("A field is missing: " + req.text)
         elif req.status_code == 500:
             raise CocobaseError("Internal Server Error")
         elif req.status_code == 200:
             return [Record(doc) for doc in req.json()]
+        else:
+            raise CocobaseError(f"Unexpected status code {req.status_code}: {req.text}")
 
-    def get_document(self, collection_id, document_id) -> Record | None:
+    def get_document(self, collection_id, document_id) -> Record:
         """
         Retrieve a single document by its ID from a collection.
         """
@@ -194,12 +205,16 @@ class CocoBaseClient:
         req = self.__request__(f"/collections/{collection_id}/documents/{document_id}")
         if req.status_code == 400:
             raise CocobaseError("Invalid Request: " + req.text)
+        elif req.status_code == 404:
+            raise CocobaseError("Document not found")
         elif req.status_code == 422:
             raise CocobaseError("A field is missing: " + req.text)
         elif req.status_code == 500:
             raise CocobaseError("Internal Server Error")
         elif req.status_code == 200:
             return Record(req.json())
+        else:
+            raise CocobaseError(f"Unexpected status code {req.status_code}: {req.text}")
 
     def delete_document(self, collection_id, document_id) -> bool:
         """
@@ -215,15 +230,18 @@ class CocoBaseClient:
         )
         if req.status_code == 400:
             raise CocobaseError("Invalid Request: " + req.text)
+        elif req.status_code == 404:
+            raise CocobaseError("Document not found")
         elif req.status_code == 422:
             raise CocobaseError("A field is missing: " + req.text)
         elif req.status_code == 500:
             raise CocobaseError("Internal Server Error")
         elif req.status_code == 200 or req.status_code == 204:
             return True
-        return False
+        else:
+            raise CocobaseError(f"Unexpected status code {req.status_code}: {req.text}")
 
-    def update_document(self, collection_id, document_id, data: dict) -> Record | None:
+    def update_document(self, collection_id, document_id, data: dict) -> Record:
         """
         Update a document in a collection by its ID.
         """
@@ -240,12 +258,16 @@ class CocoBaseClient:
         )
         if req.status_code == 400:
             raise CocobaseError("Invalid Request: " + req.text)
+        elif req.status_code == 404:
+            raise CocobaseError("Document not found")
         elif req.status_code == 422:
             raise CocobaseError("A field is missing: " + req.text)
         elif req.status_code == 500:
             raise CocobaseError("Internal Server Error")
         elif req.status_code == 200:
             return Record(req.json())
+        else:
+            raise CocobaseError(f"Unexpected status code {req.status_code}: {req.text}")
 
     # ------------------- AUTHENTICATION METHODS -------------------
     def set_app_client_token(self, app_client_token: str):
@@ -275,11 +297,27 @@ class CocoBaseClient:
             method=HttpMethod.post,
             data=post_data,
         )
-        if req.status_code == 200:
-            self.set_app_client_token(req.json().get("access_token"))
-            return req.json().get("access_token") is not None
+        if req.status_code == 200 or req.status_code == 201:
+            access_token = req.json().get("access_token")
+            if access_token:
+                self.set_app_client_token(access_token)
+                return True
+            else:
+                raise CocobaseError(
+                    "Registration succeeded but no access token received"
+                )
+        elif req.status_code == 400:
+            raise CocobaseError("Invalid Request: " + req.text)
+        elif req.status_code == 409:
+            raise CocobaseError("User already exists: " + req.text)
+        elif req.status_code == 422:
+            raise CocobaseError("A field is missing: " + req.text)
+        elif req.status_code == 500:
+            raise CocobaseError("Internal Server Error")
         else:
-            raise CocobaseError("Registration failed: " + req.text)
+            raise CocobaseError(
+                f"Registration failed with status {req.status_code}: {req.text}"
+            )
 
     def login(self, email: str, password: str) -> bool:
         """
@@ -291,10 +329,24 @@ class CocoBaseClient:
             data={"email": email, "password": password},
         )
         if req.status_code == 200:
-            self.set_app_client_token(req.json().get("access_token"))
-            return req.json().get("access_token") is not None
+            access_token = req.json().get("access_token")
+            if access_token:
+                self.set_app_client_token(access_token)
+                return True
+            else:
+                raise CocobaseError("Login succeeded but no access token received")
+        elif req.status_code == 400:
+            raise CocobaseError("Invalid Request: " + req.text)
+        elif req.status_code == 401:
+            raise CocobaseError("Invalid credentials: " + req.text)
+        elif req.status_code == 422:
+            raise CocobaseError("A field is missing: " + req.text)
+        elif req.status_code == 500:
+            raise CocobaseError("Internal Server Error")
         else:
-            raise CocobaseError("Login failed: " + req.text)
+            raise CocobaseError(
+                f"Login failed with status {req.status_code}: {req.text}"
+            )
 
     def logout(self):
         """
@@ -302,7 +354,7 @@ class CocoBaseClient:
         """
         self.app_client_token = None
 
-    def get_user_info(self) -> dict | None:
+    def get_user_info(self) -> dict:
         """
         Get the current user's information. Requires authentication.
         """
@@ -315,24 +367,42 @@ class CocoBaseClient:
         )
         if req.status_code == 200:
             return req.json()
+        elif req.status_code == 401:
+            raise CocobaseError("Unauthorized: Invalid or expired token")
+        elif req.status_code == 500:
+            raise CocobaseError("Internal Server Error")
         else:
-            raise CocobaseError("Failed to get user info: " + req.text)
+            raise CocobaseError(
+                f"Failed to get user info with status {req.status_code}: {req.text}"
+            )
 
-    def update_user_info(self, email, password, data: dict) -> dict | None:
+    def update_user_info(
+        self,
+        email: str | None = None,
+        password: str | None = None,
+        data: dict | None = None,
+    ) -> dict:
         """
         Update the current user's information. Requires authentication.
         """
+        if not self.is_authenticated():
+            raise CocobaseError("Client is not authenticated.")
+
         form_data = dict()
         if email is not None:
             form_data["email"] = email
         if password is not None:
             form_data["password"] = password
-        if data is not None and isinstance(data, dict):
+        if data is not None:
+            if not isinstance(data, dict):
+                raise CocobaseError("Data must be a dictionary.")
             form_data["data"] = data
-        if not self.is_authenticated():
-            raise CocobaseError("Client is not authenticated.")
-        if not isinstance(data, dict):
-            raise CocobaseError("Data must be a dictionary.")
+
+        if not form_data:
+            raise CocobaseError(
+                "At least one field (email, password, or data) must be provided."
+            )
+
         req = self.__request__(
             "/auth-collections/user",
             method=HttpMethod.patch,
@@ -341,5 +411,15 @@ class CocoBaseClient:
         )
         if req.status_code == 200:
             return req.json()
+        elif req.status_code == 400:
+            raise CocobaseError("Invalid Request: " + req.text)
+        elif req.status_code == 401:
+            raise CocobaseError("Unauthorized: Invalid or expired token")
+        elif req.status_code == 422:
+            raise CocobaseError("A field is missing: " + req.text)
+        elif req.status_code == 500:
+            raise CocobaseError("Internal Server Error")
         else:
-            raise CocobaseError("Failed to update user info: " + req.text)
+            raise CocobaseError(
+                f"Failed to update user info with status {req.status_code}: {req.text}"
+            )
