@@ -3,7 +3,7 @@ from cocobase_client.config import BASEURL
 from cocobase_client.exceptions import CocobaseError
 from cocobase_client.query import QueryBuilder
 from cocobase_client.record import Collection, Record
-from cocobase_client.types import HttpMethod
+from cocobase_client.cb_types import HttpMethod
 
 
 class CocoBaseClient:

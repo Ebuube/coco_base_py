@@ -2,7 +2,7 @@ from io import BufferedReader
 from typing import IO, Optional
 from cocobase_client.client import CocoBaseClient
 from cocobase_client.exceptions import CocobaseError
-from cocobase_client.types import HttpMethod
+from cocobase_client.cb_types import HttpMethod
 
 
 class CocoFileManager:
